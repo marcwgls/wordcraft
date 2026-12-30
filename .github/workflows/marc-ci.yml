@@ -1,0 +1,98 @@
+# Baut und testet einen storytold-PR oder einen Branch dieses Forks. Was genau, steht in job.json.
+name: marc-ci
+run-name: ${{ github.event.head_commit.message }}
+on:
+  push:
+    branches: [marc-ci]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      os: ${{ steps.p.outputs.os }}
+      repo: ${{ steps.p.outputs.repo }}
+      main: ${{ steps.p.outputs.main }}
+      head: ${{ steps.p.outputs.head }}
+      art: ${{ steps.p.outputs.art }}
+      probe: ${{ steps.p.outputs.probe }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: p
+        run: bash schritt.sh plan
+  test:
+    needs: plan
+    if: needs.plan.outputs.art == 'test'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env: &shas
+      MAIN: ${{ needs.plan.outputs.main }}
+      HEAD: ${{ needs.plan.outputs.head }}
+    steps: &vorher
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Quelltext und Rust
+        run: bash schritt.sh holen
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: ${{ needs.plan.outputs.repo }}
+          shared-key: ${{ github.job == 'gegenprobe' && 'test' || github.job }}
+          workspaces: src
+          cache-on-failure: true
+      - name: ${{ github.job }}
+        run: bash schritt.sh ${{ github.job }}
+  lint:
+    needs: plan
+    if: needs.plan.outputs.art == 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: *shas
+    steps: *vorher
+  gegenprobe:
+    needs: plan
+    if: needs.plan.outputs.probe == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: *shas
+    steps: *vorher
+  build:
+    needs: plan
+    if: needs.plan.outputs.art == 'build'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env: *shas
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Quelltext und Rust
+        run: bash schritt.sh holen
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: ${{ needs.plan.outputs.repo }}
+          shared-key: ${{ github.job == 'gegenprobe' && 'test' || github.job }}
+          workspaces: src
+          cache-on-failure: true
+      - name: build
+        run: bash schritt.sh build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aus-${{ matrix.os }}
+          path: aus/
+          retention-days: 3

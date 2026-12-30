@@ -1,0 +1,22 @@
+{
+ "repo": "wordcraft",
+ "art": "test",
+ "release": false,
+ "mit_main": true,
+ "pakete": [
+  "wordcraft-engine"
+ ],
+ "os": [
+  "linux",
+  "windows"
+ ],
+ "fix": [
+  "crates/engine/src/cmd/page.rs",
+  "crates/engine/src/cmd/tools/specs.rs"
+ ],
+ "neu": [
+  "margins_set_header_and_footer_distances_in_every_selected_section",
+  "header_position_reaches_past_300_points_up_to_the_page"
+ ],
+ "pr": 11158
+}
